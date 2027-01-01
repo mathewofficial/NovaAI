@@ -41,6 +41,8 @@
   .chip.done::before { content:"✓ "; color: var(--ok); }
   .chip.cur { outline:2px solid var(--accent); }
   .tip { color:var(--muted); font-size:14px; }
+  input[type=text], input[type=password] { width:100%; font:inherit; font-size:16px; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--panel-2); color:var(--text); margin:6px 0; }
+  ol.steps { padding-left: 20px; color: var(--muted); font-size: 14px; }
   .danger { border-color: var(--danger); color: var(--danger); }
 </style>
 </head>
@@ -77,6 +79,22 @@
     <button id="clear" type="button" class="danger">Delete all recordings</button>
   </div>
   <div class="state" id="zipState"></div>
+
+  <h2>Save to GitHub (so it works everywhere)</h2>
+  <p class="tip">This puts your recordings in your NovaAI repo, so Nova can use your voice on every device. It needs a GitHub token that can edit <b>only this one repo</b>. The token is used just for the upload and is not saved anywhere. <a href="#" id="howToken">How do I get a token?</a></p>
+  <div id="tokenHelp" hidden>
+    <ol class="steps">
+      <li>On github.com tap your profile picture → <b>Settings</b> → <b>Developer settings</b> (near the bottom of the menu) → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>.</li>
+      <li>Name it <b>Nova voice</b> and pick a short expiry, like 7 days.</li>
+      <li>Under <b>Repository access</b> choose <b>Only select repositories</b> and pick <b>NovaAI</b>.</li>
+      <li>Under <b>Permissions → Repository permissions</b> set <b>Contents</b> to <b>Read and write</b>.</li>
+      <li>Tap <b>Generate token</b>, copy it, and paste it below. Delete the token on GitHub when you're done.</li>
+    </ol>
+  </div>
+  <input id="ghToken" type="password" placeholder="Paste your token (github_pat_…)" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <input id="ghRepo" type="text" value="mathewofficial/NovaAI" autocapitalize="off" spellcheck="false">
+  <div class="row" style="justify-content:flex-start"><button id="ghUpload" type="button">⬆ Upload all recordings to GitHub</button></div>
+  <div class="state" id="ghState"></div>
 </div>
 
 <script>
@@ -286,6 +304,49 @@
     $("zipState").textContent = `Done — ${all.length} words in the ZIP.`; $("zipState").className = "state ok";
   }
 
+  // ---------- save to GitHub (one commit with every recording) ----------
+  const toB64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+  async function ghUpload() {
+    const st = (t, c) => { $("ghState").textContent = t; $("ghState").className = "state " + (c || ""); };
+    const token = $("ghToken").value.trim(), repo = $("ghRepo").value.trim();
+    if (!token || !repo) return st("Paste your token first.", "err");
+    const all = await idbAll();
+    if (!all.length) return st("Nothing recorded yet.", "err");
+    const api = async (path, opts = {}) => {
+      const r = await fetch("https://api.github.com/repos/" + repo + path, { ...opts, headers: { "Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "Content-Type": "application/json", "X-GitHub-Api-Version": "2022-11-28" } });
+      if (!r.ok) { let m = ""; try { m = (await r.json()).message; } catch {} const e = new Error(r.status + (m ? " " + m : "")); e.status = r.status; throw e; }
+      return r.json();
+    };
+    $("ghUpload").disabled = true;
+    try {
+      const branch = "main";
+      st("Connecting to GitHub…");
+      const parent = (await api("/git/ref/heads/" + branch)).object.sha;
+      const base = (await api("/git/commits/" + parent)).tree.sha;
+      const tree = [], queue = all.slice();
+      let done = 0;
+      const worker = async () => {
+        while (queue.length) {
+          const [word, v] = queue.shift();
+          const blob = await api("/git/blobs", { method: "POST", body: JSON.stringify({ content: await toB64(v.blob), encoding: "base64" }) });
+          tree.push({ path: "voice/words/" + word + ".wav", mode: "100644", type: "blob", sha: blob.sha });
+          st("Uploading… " + (++done) + " of " + all.length);
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+      st("Saving to your repo…");
+      const newTree = await api("/git/trees", { method: "POST", body: JSON.stringify({ base_tree: base, tree }) });
+      const commit = await api("/git/commits", { method: "POST", body: JSON.stringify({ message: "Add " + all.length + " voice recordings", tree: newTree.sha, parents: [parent] }) });
+      await api("/git/refs/heads/" + branch, { method: "PATCH", body: JSON.stringify({ sha: commit.sha }) });
+      st("Done! " + all.length + " words are now in your repo. They work on every device once GitHub Pages updates (a minute or two). You can delete the token on GitHub now.", "ok");
+    } catch (e) {
+      let hint = "";
+      if (e.status === 401) hint = " — the token is wrong or expired.";
+      else if (e.status === 403 || e.status === 404) hint = " — the token can't edit this repo. Check it has Contents: Read and write for NovaAI, and the repo name is right.";
+      st("Upload failed: " + e.message + hint, "err");
+    } finally { $("ghUpload").disabled = false; }
+  }
+
   // ---------- wiring ----------
   $("rec").onclick = () => (recording ? stopRec() : startRec());
   $("play").onclick = playCurrent;
@@ -293,6 +354,8 @@
   $("skip").onclick = () => { if (idx < WORDS.length - 1) { idx++; render(); } };
   $("onlyTodo").onchange = renderChips;
   $("zip").onclick = downloadZip;
+  $("ghUpload").onclick = ghUpload;
+  $("howToken").onclick = (e) => { e.preventDefault(); const h = $("tokenHelp"); h.hidden = !h.hidden; };
   $("clear").onclick = async () => {
     if (!confirm("Delete ALL recordings from this browser? This can't be undone.")) return;
     await idbClear(); saved.clear(); idx = 0; render();
