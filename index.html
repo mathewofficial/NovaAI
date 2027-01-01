@@ -395,15 +395,21 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
       let buf = "";
       // Nova "thinks" (bouncing dots) for a moment, then the text flows in at a steady pace.
       const t0 = performance.now();
-      let streamDone = false, lastRender = 0, revealResolve;
+      const THINK_MS = 2000, CHARS_PER_SEC = 50; // Nova "thinks" 2 s, then writes at most 50 characters per second
+      const sig = controller.signal;
+      let streamDone = false, lastRender = 0, dirty = false, budget = 0, lastT = t0 + THINK_MS, revealResolve;
       const revealDone = new Promise((r) => (revealResolve = r));
       const reveal = () => {
+        if (sig.aborted) return revealResolve();
         const now = performance.now();
-        if (now - t0 >= 700 && shown < reply.length) {
-          const backlog = reply.length - shown;
-          shown = Math.min(reply.length, shown + Math.max(2, Math.ceil(backlog / 20)));
-          if (now - lastRender > 45 || shown >= reply.length) { renderMarkdown(bubble, reply.slice(0, shown)); lastRender = now; }
-          scrollDown();
+        if (now >= t0 + THINK_MS) {
+          budget += (now - lastT) * CHARS_PER_SEC / 1000; lastT = now;
+          const take = Math.min(Math.floor(budget), reply.length - shown);
+          if (take > 0) { shown += take; budget -= take; dirty = true; }
+          else if (shown >= reply.length) budget = 0; // nothing waiting: don't save up a burst
+          if (dirty && (now - lastRender > 60 || shown >= reply.length)) {
+            renderMarkdown(bubble, reply.slice(0, shown)); lastRender = now; dirty = false; scrollDown();
+          }
         }
         if (streamDone && shown >= reply.length) return revealResolve();
         revealRaf = requestAnimationFrame(reveal);
@@ -429,6 +435,7 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
       }
       streamDone = true;
       await revealDone;
+      if (sig.aborted) { const e = new Error("Aborted"); e.name = "AbortError"; throw e; }
       renderMarkdown(bubble, reply || "_(no reply)_");
       messages.push({ role: "assistant", content: reply });
       save(STORE_CHAT, messages);
