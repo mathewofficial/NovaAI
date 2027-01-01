@@ -7,11 +7,11 @@
 //   NOVA_PASSWORD   — a passphrase only you know                          (strongly recommended)
 //   ALLOWED_ORIGIN  — e.g. https://YOURNAME.github.io                     (recommended)
 //   LLM_BASE_URL    — optional, default https://api.groq.com/openai/v1
-//   LLM_MODEL       — optional, default llama-3.3-70b-versatile
+//   LLM_MODEL       — optional, default openai/gpt-oss-120b
 
 const LLM_API_KEY = Deno.env.get("LLM_API_KEY");
 const LLM_BASE_URL = (Deno.env.get("LLM_BASE_URL") ?? "https://api.groq.com/openai/v1").replace(/\/$/, "");
-const MODEL = Deno.env.get("LLM_MODEL") ?? "llama-3.3-70b-versatile";
+const MODEL = Deno.env.get("LLM_MODEL") ?? "openai/gpt-oss-120b";
 const NOVA_PASSWORD = Deno.env.get("NOVA_PASSWORD");
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "*";
 

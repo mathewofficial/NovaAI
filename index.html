@@ -251,17 +251,23 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
       let res;
       if (groqKey) {
         // Direct mode: the key lives only in this browser (localStorage), never in the repo.
-        res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-          method: "POST",
-          signal: controller.signal,
-          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + groqKey },
-          body: JSON.stringify({
-            model: settings.model || "llama-3.3-70b-versatile",
-            max_tokens: 2048,
-            stream: true,
-            messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages.slice(-30)]
-          })
-        });
+        // Try your chosen model first, then fall back to other Groq models if one is unavailable.
+        const models = [settings.model, "openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.1-8b-instant"]
+          .filter((m, i, a) => m && a.indexOf(m) === i);
+        for (const m of models) {
+          res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+            method: "POST",
+            signal: controller.signal,
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + groqKey },
+            body: JSON.stringify({
+              model: m,
+              max_tokens: 2048,
+              stream: true,
+              messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages.slice(-30)]
+            })
+          });
+          if (res.ok || ![400, 403, 404].includes(res.status)) break;
+        }
       } else {
         res = await fetch(url, {
           method: "POST",
