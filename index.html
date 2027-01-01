@@ -81,7 +81,12 @@
   .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
   .chips button { font-size: 14px; border-radius: 999px; }
   footer { border-top: 1px solid var(--border); background: var(--panel); padding: 12px 16px; }
-  form { max-width: 820px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
+  #composer { max-width: 820px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
+  #settingsForm { display: block; padding: 4px; }
+  #settingsForm .top { display: flex; align-items: center; justify-content: space-between; }
+  #closeX { font-size: 20px; line-height: 1; padding: 6px 12px; }
+  dialog { max-height: 90vh; overflow-y: auto; }
+  dialog input { font-size: 16px; }
   textarea {
     flex: 1; resize: none; font: inherit; color: var(--text); background: var(--panel-2);
     border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; max-height: 200px; min-height: 44px;
@@ -118,7 +123,7 @@
 
 <dialog id="settings">
   <form method="dialog" id="settingsForm">
-    <h3 style="margin:0">Settings</h3>
+    <div class="top"><h3 style="margin:0">Settings</h3><button type="button" id="closeX" aria-label="Close">✕</button></div>
     <label for="groq">Groq API key (free — console.groq.com/keys). Saved only in this browser.</label>
     <input id="groq" type="password" autocomplete="off" placeholder="gsk_…">
     <label for="pw">Passphrase (only if you use the Supabase function)</label>
@@ -354,6 +359,8 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
     $("anon").value = settings.anonKey || "";
     dlg.showModal();
   });
+  $("closeX").addEventListener("click", () => dlg.close("cancel"));
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close("cancel"); });
   dlg.addEventListener("close", () => {
     if (dlg.returnValue !== "save") return;
     settings = { groqKey: $("groq").value.trim(), password: $("pw").value, functionUrl: $("fnUrl").value.trim(), anonKey: $("anon").value.trim() };
