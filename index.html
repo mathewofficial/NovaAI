@@ -72,7 +72,11 @@
   .bubble table { border-collapse: collapse; } .bubble td, .bubble th { border: 1px solid var(--border); padding: 4px 8px; }
   .bubble a { color: var(--accent-2); }
   .error { color: var(--danger); }
-  .typing::after { content: "▍"; animation: blink 1s steps(1) infinite; color: var(--accent); }
+  .dots { display: inline-flex; gap: 5px; padding: 10px 0; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); opacity: .35; animation: bounce 1.2s infinite ease-in-out; }
+  .dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
+  @keyframes bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .35; } 30% { transform: translateY(-6px); opacity: 1; } }
+  #jump { position: fixed; right: 16px; bottom: 120px; width: 44px; height: 44px; border-radius: 50%; padding: 0; font-size: 20px; display: none; box-shadow: 0 2px 10px rgba(0,0,0,.35); z-index: 5; }
   @keyframes blink { 50% { opacity: 0; } }
   .welcome { text-align: center; padding: 40px 0 10px; }
   .welcome .logo { width: 64px; height: 64px; font-size: 30px; margin: 0 auto 12px; }
@@ -123,6 +127,7 @@
 </header>
 
 <main id="scroller"><div id="chat"></div></main>
+<button id="jump" type="button" aria-label="Scroll to bottom">↓</button>
 
 <footer>
   <form id="composer">
@@ -305,10 +310,20 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
     scrollDown(true);
   }
 
+  // Follow new text automatically, unless you scroll up to read. Scroll back down (or tap ↓) to follow again.
+  let stick = true;
+  const atBottom = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
+  function updateJump() { $("jump").style.display = (!stick && busy) ? "block" : "none"; }
   function scrollDown(force) {
-    const nearBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120;
-    if (force || nearBottom) scroller.scrollTop = scroller.scrollHeight;
+    if (force) stick = true;
+    if (stick) scroller.scrollTop = scroller.scrollHeight;
+    updateJump();
   }
+  ["wheel", "touchmove"].forEach((ev) =>
+    scroller.addEventListener(ev, () => requestAnimationFrame(() => { stick = atBottom(); updateJump(); }), { passive: true })
+  );
+  scroller.addEventListener("scroll", () => { if (atBottom()) { stick = true; updateJump(); } });
+  $("jump").addEventListener("click", () => { scrollDown(true); });
 
   // ---------- Sending ----------
   async function send(text) {
@@ -326,11 +341,11 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
     save(STORE_CHAT, messages);
 
     const bubble = addBubble("assistant", "");
-    bubble.classList.add("typing");
+    bubble.innerHTML = '<span class="dots" aria-label="Nova is thinking"><i></i><i></i><i></i></span>';
     scrollDown(true);
     setBusy(true);
 
-    let reply = "";
+    let reply = "", shown = 0, revealRaf = 0;
     controller = new AbortController();
     try {
       let res;
@@ -371,8 +386,23 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
-      let buf = "", pending = false;
-      const paint = () => { pending = false; renderMarkdown(bubble, reply); scrollDown(); };
+      let buf = "";
+      // Nova "thinks" (bouncing dots) for a moment, then the text flows in at a steady pace.
+      const t0 = performance.now();
+      let streamDone = false, lastRender = 0, revealResolve;
+      const revealDone = new Promise((r) => (revealResolve = r));
+      const reveal = () => {
+        const now = performance.now();
+        if (now - t0 >= 700 && shown < reply.length) {
+          const backlog = reply.length - shown;
+          shown = Math.min(reply.length, shown + Math.max(2, Math.ceil(backlog / 20)));
+          if (now - lastRender > 45 || shown >= reply.length) { renderMarkdown(bubble, reply.slice(0, shown)); lastRender = now; }
+          scrollDown();
+        }
+        if (streamDone && shown >= reply.length) return revealResolve();
+        revealRaf = requestAnimationFrame(reveal);
+      };
+      revealRaf = requestAnimationFrame(reveal);
 
       while (true) {
         const { done, value } = await reader.read();
@@ -388,17 +418,19 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
           const piece = data.choices?.[0]?.delta?.content;
           if (piece) {
             reply += piece;
-            if (!pending) { pending = true; requestAnimationFrame(paint); }
           }
         }
       }
+      streamDone = true;
+      await revealDone;
       renderMarkdown(bubble, reply || "_(no reply)_");
       messages.push({ role: "assistant", content: reply });
       save(STORE_CHAT, messages);
     } catch (err) {
       if (err.name === "AbortError") {
-        if (reply) { messages.push({ role: "assistant", content: reply }); save(STORE_CHAT, messages); }
-        else bubble.innerHTML = '<span class="error">Stopped.</span>';
+        reply = reply.slice(0, shown); // keep only what you actually saw
+        if (reply) { renderMarkdown(bubble, reply); messages.push({ role: "assistant", content: reply }); save(STORE_CHAT, messages); }
+        else { bubble.innerHTML = '<span class="error">Stopped.</span>'; messages.pop(); save(STORE_CHAT, messages); }
       } else {
         bubble.innerHTML = "";
         if (reply) renderMarkdown(bubble, reply);
@@ -409,7 +441,7 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
         if (!reply) { messages.pop(); save(STORE_CHAT, messages); }
       }
     } finally {
-      bubble.classList.remove("typing");
+      cancelAnimationFrame(revealRaf);
       setBusy(false);
       scrollDown(true);
     }
@@ -418,6 +450,7 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
   function setBusy(b) {
     busy = b;
     sendBtn.textContent = b ? "Stop" : "Send";
+    updateJump();
     if (!b) controller = null;
   }
 
