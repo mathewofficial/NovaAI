@@ -14,7 +14,19 @@ Nova is a friendly, helpful AI assistant (coding first) that runs on **GitHub Pa
 **Free-tier limits:** Groq limits how many messages you can send per minute and per day. If you hit it, Nova says
 "Free limit reached" — wait a bit and try again. It's plenty for personal use.
 
+## Easiest setup (no Supabase, works from a phone)
+
+1. Get a free key at **console.groq.com/keys**.
+2. Turn on GitHub Pages for the repo (**Settings → Pages → main / root**).
+3. Open your Nova site, tap **⚙**, paste the Groq key, tap **Save**. Done.
+
+The key is stored only in that browser (never in GitHub). You'd enter it once per device/browser.
+Trade-off: the key lives on the device, so only do this on devices you own. The Supabase method below keeps the
+key on a server instead and is better if you want to share Nova with other people.
+
 ---
+
+## Advanced: Supabase method
 
 ## 1. Get a free AI key (1 min)
 
