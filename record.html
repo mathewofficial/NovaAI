@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nova Voice Recorder</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙</text></svg>">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root { --bg:#0f1020; --panel:#171932; --panel-2:#1f2242; --text:#e9e9f5; --muted:#9a9cc0; --accent:#8b7cff; --accent-2:#5ee0c8; --border:#2c2f57; --danger:#ff5d73; --ok:#3ddc97; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#f6f6fb; --panel:#fff; --panel-2:#eef0fa; --text:#1b1c33; --muted:#62658a; --accent:#6a5cf5; --accent-2:#12a38c; --border:#dcdff0; --danger:#e0364f; --ok:#12a36b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom: 8px; }
+  h1 { font-size: 20px; margin: 0; }
+  a { color: var(--accent-2); }
+  button { font: inherit; cursor:pointer; border-radius:12px; border:1px solid var(--border); background:var(--panel-2); color:var(--text); padding:10px 14px; }
+  button:disabled { opacity:.45; cursor:default; }
+  .bar { height:10px; background:var(--panel-2); border-radius:99px; overflow:hidden; border:1px solid var(--border); }
+  .bar > i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--accent),var(--accent-2)); transition:width .3s; }
+  .count { color:var(--muted); font-size:14px; margin:6px 0 14px; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:18px; padding:20px 16px; text-align:center; }
+  .label { color:var(--muted); font-size:14px; }
+  .word { font-size: clamp(40px, 16vw, 72px); font-weight:700; margin:6px 0; overflow-wrap:anywhere; }
+  .state { min-height: 24px; color: var(--muted); }
+  .state.ok { color: var(--ok); } .state.err { color: var(--danger); }
+  .meter { height:8px; border-radius:99px; background:var(--panel-2); margin:12px auto; max-width:320px; overflow:hidden; }
+  .meter > i { display:block; height:100%; width:0; background:var(--accent-2); }
+  #rec { width:120px; height:120px; border-radius:50%; font-size:17px; font-weight:600; background:var(--accent); color:#fff; border:none; margin:8px 0; }
+  #rec.on { background: var(--danger); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 14px rgba(255,93,115,.2); } }
+  .row { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:10px; }
+  label.opt { display:flex; gap:8px; align-items:center; justify-content:center; color:var(--muted); font-size:14px; margin-top:12px; }
+  h2 { font-size: 16px; margin: 24px 0 8px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { padding:5px 10px; font-size:14px; border-radius:99px; background:var(--panel-2); }
+  .chip.done { border-color: var(--ok); }
+  .chip.done::before { content:"✓ "; color: var(--ok); }
+  .chip.cur { outline:2px solid var(--accent); }
+  .tip { color:var(--muted); font-size:14px; }
+  .danger { border-color: var(--danger); color: var(--danger); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>🎙 Record your voice</h1><a href="./">← Back to Nova</a></header>
+  <div class="bar"><i id="barFill"></i></div>
+  <div class="count" id="count"></div>
+
+  <div class="card">
+    <div class="label">Say this word</div>
+    <div class="word" id="word">…</div>
+    <div class="state" id="state"></div>
+    <div class="meter"><i id="level"></i></div>
+    <button id="rec" type="button">● Record</button>
+    <div class="row">
+      <button id="prev" type="button">◀ Back</button>
+      <button id="play" type="button">▶ Play</button>
+      <button id="skip" type="button">Skip ▶▶</button>
+    </div>
+    <label class="opt"><input type="checkbox" id="autoStop" checked> Stop automatically when I finish the word</label>
+    <label class="opt"><input type="checkbox" id="autoNext" checked> Go to the next word after saving</label>
+  </div>
+  <p class="tip">Tap Record, say the word, and it saves by itself. Use a quiet room and hold the phone the same distance each time. Your recordings stay in this browser.</p>
+
+  <h2>All words</h2>
+  <label class="opt" style="justify-content:flex-start"><input type="checkbox" id="onlyTodo"> Only show words I haven't recorded</label>
+  <div class="chips" id="chips"></div>
+
+  <h2>Backup</h2>
+  <p class="tip">Download all your recordings as one ZIP, so you can keep them or upload them to GitHub.</p>
+  <div class="row" style="justify-content:flex-start">
+    <button id="zip" type="button">⬇ Download all as ZIP</button>
+    <button id="clear" type="button" class="danger">Delete all recordings</button>
+  </div>
+  <div class="state" id="zipState"></div>
+</div>
+
+<script>
+(() => {
+  const WORDS = ["hello", "hi", "hey", "yes", "no", "okay", "sure", "please", "thanks", "thank", "sorry", "welcome", "goodbye", "bye", "nova", "mat", "a", "an", "the", "and", "or", "but", "if", "then", "so", "because", "with", "without", "for", "of", "to", "in", "on", "at", "by", "from", "about", "into", "as", "not", "just", "also", "too", "very", "more", "less", "some", "any", "all", "every", "each", "other", "another", "only", "still", "again", "now", "later", "soon", "today", "tomorrow", "yesterday", "first", "next", "last", "before", "after", "up", "down", "out", "off", "over", "under", "here", "there", "i", "me", "my", "we", "us", "our", "you", "your", "he", "she", "it", "they", "them", "this", "that", "these", "those", "what", "when", "where", "why", "how", "who", "which", "is", "are", "was", "were", "be", "been", "am", "do", "does", "did", "have", "has", "had", "can", "could", "will", "would", "should", "may", "might", "must", "make", "made", "get", "got", "go", "going", "come", "see", "look", "know", "think", "want", "need", "use", "used", "try", "tell", "ask", "say", "said", "help", "show", "give", "take", "find", "work", "works", "working", "run", "running", "open", "close", "save", "add", "remove", "change", "fix", "build", "create", "write", "read", "type", "click", "tap", "start", "stop", "wait", "let", "put", "keep", "call", "turn", "set", "check", "learn", "understand", "remember", "forget", "mean", "like", "love", "good", "great", "nice", "cool", "awesome", "new", "old", "big", "small", "easy", "hard", "simple", "right", "wrong", "correct", "better", "best", "same", "different", "ready", "free", "safe", "fast", "slow", "long", "short", "many", "much", "few", "real", "possible", "code", "file", "files", "page", "site", "website", "app", "browser", "project", "error", "bug", "function", "variable", "button", "text", "image", "name", "word", "answer", "question", "problem", "idea", "example", "thing", "time", "day", "night", "morning", "evening", "week", "year", "minute", "second", "person", "people", "way", "part", "list", "step", "steps", "link", "key", "password", "data", "server", "computer", "phone", "game", "mod", "world", "home", "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "thousand", "html", "css", "javascript", "java", "python", "github", "supabase", "groq", "chromebook", "minecraft"];
+  const $ = (id) => document.getElementById(id);
+  const saved = new Map(); // word -> duration (s)
+  let db, idx = 0, stream = null, rec = null, chunks = [], recording = false;
+  let actx = null, analyser = null, raf = 0, recStart = 0, lastVoice = 0, spoke = false, noise = 0, samples = 0;
+
+  // ---------- storage (IndexedDB) ----------
+  function openDB() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open("nova-voice", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("words");
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  }
+  const tx = (mode) => db.transaction("words", mode).objectStore("words");
+  const idbPut = (k, v) => new Promise((res, rej) => { const r = tx("readwrite").put(v, k); r.onsuccess = () => res(); r.onerror = () => rej(r.error); });
+  const idbGet = (k) => new Promise((res, rej) => { const r = tx("readonly").get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const idbAll = () => new Promise((res, rej) => { const r = tx("readonly").openCursor(); const out = []; r.onsuccess = () => { const c = r.result; if (c) { out.push([c.key, c.value]); c.continue(); } else res(out); }; r.onerror = () => rej(r.error); });
+  const idbClear = () => new Promise((res, rej) => { const r = tx("readwrite").clear(); r.onsuccess = () => res(); r.onerror = () => rej(r.error); });
+
+  // ---------- UI ----------
+  function setState(text, cls) { const s = $("state"); s.textContent = text; s.className = "state " + (cls || ""); }
+  function render() {
+    const w = WORDS[idx];
+    $("word").textContent = w;
+    $("count").textContent = `${saved.size} of ${WORDS.length} recorded · word ${idx + 1}`;
+    $("barFill").style.width = (saved.size / WORDS.length * 100) + "%";
+    $("play").disabled = !saved.has(w) || recording;
+    $("prev").disabled = idx === 0 || recording;
+    $("skip").disabled = idx >= WORDS.length - 1 || recording;
+    if (!recording) setState(saved.has(w) ? `Saved ✓ (${saved.get(w).toFixed(1)}s) — tap Record to redo it` : "", saved.has(w) ? "ok" : "");
+    renderChips();
+  }
+  function renderChips() {
+    const box = $("chips"), only = $("onlyTodo").checked;
+    box.innerHTML = "";
+    WORDS.forEach((w, i) => {
+      if (only && saved.has(w) && i !== idx) return;
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "chip" + (saved.has(w) ? " done" : "") + (i === idx ? " cur" : "");
+      b.textContent = w;
+      b.onclick = () => { if (!recording) { idx = i; render(); window.scrollTo({ top: 0, behavior: "smooth" }); } };
+      box.appendChild(b);
+    });
+  }
+
+  // ---------- recording ----------
+  async function ensureMic() {
+    if (stream && stream.active) return true;
+    if (!navigator.mediaDevices || !window.MediaRecorder) { setState("This browser can't record audio. Try Safari or Chrome.", "err"); return false; }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: false } });
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const src = actx.createMediaStreamSource(stream);
+      analyser = actx.createAnalyser(); analyser.fftSize = 1024;
+      src.connect(analyser);
+      return true;
+    } catch (e) {
+      setState("Couldn't use the microphone. Allow microphone access for this site in your browser settings, then try again.", "err");
+      return false;
+    }
+  }
+
+  function watchLevel() {
+    const buf = new Float32Array(analyser.fftSize);
+    const tick = () => {
+      if (!recording) { $("level").style.width = "0"; return; }
+      analyser.getFloatTimeDomainData(buf);
+      let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+      const rms = Math.sqrt(s / buf.length);
+      $("level").style.width = Math.min(100, rms * 400) + "%";
+      const now = performance.now(), t = now - recStart;
+      if (t < 350) { noise += rms; samples++; }
+      else {
+        const base = samples ? noise / samples : 0.005;
+        const thr = Math.max(0.03, base * 4);
+        if (rms > thr) { spoke = true; lastVoice = now; }
+        if ($("autoStop").checked) {
+          if (spoke && now - lastVoice > 750) return stopRec();
+        }
+        if (!spoke && t > 7000) return stopRec();
+        if (t > 6000 + (spoke ? 3000 : 0) && spoke && now - lastVoice > 1500) return stopRec();
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  async function startRec() {
+    if (!(await ensureMic())) return;
+    if (actx.state === "suspended") await actx.resume();
+    const mime = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((m) => MediaRecorder.isTypeSupported(m));
+    rec = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
+    chunks = [];
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = onStopped;
+    recording = true; spoke = false; noise = 0; samples = 0; recStart = performance.now(); lastVoice = recStart;
+    rec.start();
+    $("rec").textContent = "■ Stop"; $("rec").classList.add("on");
+    setState("Listening… say the word");
+    render();
+    watchLevel();
+  }
+  function stopRec() {
+    if (!recording) return;
+    recording = false;
+    cancelAnimationFrame(raf);
+    try { rec.stop(); } catch {}
+    $("rec").textContent = "● Record"; $("rec").classList.remove("on");
+    $("level").style.width = "0";
+  }
+
+  // ---------- turn a recording into a clean WAV ----------
+  async function decode(blob) {
+    const ab = await blob.arrayBuffer();
+    const c = new (window.AudioContext || window.webkitAudioContext)();
+    const buf = await new Promise((res, rej) => c.decodeAudioData(ab, res, rej));
+    c.close && c.close();
+    return buf;
+  }
+  function trimAndNormalize(buf) {
+    const sr = buf.sampleRate, ch = buf.getChannelData(0), frame = Math.floor(sr * 0.01);
+    const n = Math.floor(ch.length / frame), rms = new Float32Array(n);
+    let max = 0;
+    for (let f = 0; f < n; f++) { let s = 0; for (let i = 0; i < frame; i++) { const v = ch[f * frame + i]; s += v * v; } rms[f] = Math.sqrt(s / frame); if (rms[f] > max) max = rms[f]; }
+    if (max < 0.01) return null; // silence
+    const thr = Math.max(0.008, max * 0.1);
+    const segs = []; let cur = null;
+    for (let f = 0; f < n; f++) {
+      if (rms[f] > thr) { if (cur && f - cur.end <= 15) { cur.end = f; cur.e += rms[f] ** 2; } else { cur = { start: f, end: f, e: rms[f] ** 2 }; segs.push(cur); } }
+    }
+    if (!segs.length) return null;
+    const best = segs.reduce((a, b) => (b.e > a.e ? b : a));
+    const start = Math.max(0, best.start * frame - Math.floor(sr * 0.05));
+    const end = Math.min(ch.length, (best.end + 1) * frame + Math.floor(sr * 0.08));
+    const out = ch.slice(start, end);
+    let peak = 0; for (let i = 0; i < out.length; i++) peak = Math.max(peak, Math.abs(out[i]));
+    const gain = peak > 0 ? 0.9 / peak : 1;
+    for (let i = 0; i < out.length; i++) out[i] *= gain;
+    // tiny fades so joined words don't click
+    const fade = Math.min(out.length >> 1, Math.floor(sr * 0.01));
+    for (let i = 0; i < fade; i++) { out[i] *= i / fade; out[out.length - 1 - i] *= i / fade; }
+    return { data: out, sr };
+  }
+  function toWav({ data, sr }) {
+    const len = data.length, ab = new ArrayBuffer(44 + len * 2), v = new DataView(ab);
+    const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    str(0, "RIFF"); v.setUint32(4, 36 + len * 2, true); str(8, "WAVE"); str(12, "fmt ");
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    str(36, "data"); v.setUint32(40, len * 2, true);
+    for (let i = 0; i < len; i++) { const s = Math.max(-1, Math.min(1, data[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+    return new Blob([ab], { type: "audio/wav" });
+  }
+
+  async function onStopped() {
+    const word = WORDS[idx];
+    setState("Saving…");
+    try {
+      const raw = new Blob(chunks, { type: (rec && rec.mimeType) || "audio/webm" });
+      const trimmed = trimAndNormalize(await decode(raw));
+      if (!trimmed) { setState("I didn't hear anything. Tap Record and try again.", "err"); render(); return; }
+      const dur = trimmed.data.length / trimmed.sr;
+      await idbPut(word, { blob: toWav(trimmed), dur, ts: Date.now() });
+      saved.set(word, dur);
+      if ($("autoNext").checked && idx < WORDS.length - 1) {
+        setState(`“${word}” saved ✓`, "ok");
+        idx++;
+        setTimeout(render, 450);
+        $("barFill").style.width = (saved.size / WORDS.length * 100) + "%";
+        $("count").textContent = `${saved.size} of ${WORDS.length} recorded`;
+      } else {
+        render();
+      }
+      if (saved.size === WORDS.length) setState("All words recorded! 🎉 Download the ZIP below.", "ok");
+    } catch (e) {
+      setState("Couldn't process that recording. Try again.", "err");
+      render();
+    }
+  }
+
+  async function playCurrent() {
+    const rec = await idbGet(WORDS[idx]);
+    if (!rec) return;
+    const a = new Audio(URL.createObjectURL(rec.blob));
+    a.onended = () => URL.revokeObjectURL(a.src);
+    a.play();
+  }
+
+  // ---------- backup ----------
+  async function downloadZip() {
+    if (!window.JSZip) { $("zipState").textContent = "ZIP tool didn't load. Check your connection and reload."; $("zipState").className = "state err"; return; }
+    const all = await idbAll();
+    if (!all.length) { $("zipState").textContent = "Nothing recorded yet."; return; }
+    const zip = new JSZip();
+    all.forEach(([word, v]) => zip.file(word + ".wav", v.blob));
+    $("zipState").textContent = "Making ZIP…"; $("zipState").className = "state";
+    const blob = await zip.generateAsync({ type: "blob" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "nova-voice-words.zip";
+    document.body.appendChild(a); a.click(); a.remove();
+    $("zipState").textContent = `Done — ${all.length} words in the ZIP.`; $("zipState").className = "state ok";
+  }
+
+  // ---------- wiring ----------
+  $("rec").onclick = () => (recording ? stopRec() : startRec());
+  $("play").onclick = playCurrent;
+  $("prev").onclick = () => { if (idx > 0) { idx--; render(); } };
+  $("skip").onclick = () => { if (idx < WORDS.length - 1) { idx++; render(); } };
+  $("onlyTodo").onchange = renderChips;
+  $("zip").onclick = downloadZip;
+  $("clear").onclick = async () => {
+    if (!confirm("Delete ALL recordings from this browser? This can't be undone.")) return;
+    await idbClear(); saved.clear(); idx = 0; render();
+  };
+  window.addEventListener("pagehide", () => { if (stream) stream.getTracks().forEach((t) => t.stop()); });
+
+  (async () => {
+    try {
+      db = await openDB();
+      (await idbAll()).forEach(([w, v]) => { if (WORDS.includes(w)) saved.set(w, v.dur || 0); });
+      const first = WORDS.findIndex((w) => !saved.has(w));
+      idx = first === -1 ? 0 : first;
+    } catch {
+      setState("Your browser can't save recordings here (private mode?). Use a normal tab.", "err");
+    }
+    render();
+  })();
+})();
+</script>
+</body>
+</html>
