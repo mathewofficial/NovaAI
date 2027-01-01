@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nova</title>
 <meta name="description" content="Nova — a friendly, helpful AI assistant for coding.">
-<link rel="icon" type="image/x-icon" href="IMG_1070.png">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✦</text></svg>">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
@@ -319,9 +319,15 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
     if (stick) scroller.scrollTop = scroller.scrollHeight;
     updateJump();
   }
-  ["wheel", "touchmove"].forEach((ev) =>
-    scroller.addEventListener(ev, () => requestAnimationFrame(() => { stick = atBottom(); updateJump(); }), { passive: true })
-  );
+  // The moment you drag/scroll upward, stop following (before the next frame can pull you back down).
+  let touchY = 0;
+  scroller.addEventListener("touchstart", (e) => { touchY = e.touches[0].clientY; }, { passive: true });
+  scroller.addEventListener("touchmove", (e) => {
+    const y = e.touches[0].clientY;
+    if (y > touchY + 4) { stick = false; updateJump(); }
+    touchY = y;
+  }, { passive: true });
+  scroller.addEventListener("wheel", (e) => { if (e.deltaY < 0) { stick = false; updateJump(); } }, { passive: true });
   scroller.addEventListener("scroll", () => { if (atBottom()) { stick = true; updateJump(); } });
   $("jump").addEventListener("click", () => { scrollDown(true); });
 
@@ -443,7 +449,7 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
     } finally {
       cancelAnimationFrame(revealRaf);
       setBusy(false);
-      scrollDown(true);
+      scrollDown();
     }
   }
 
