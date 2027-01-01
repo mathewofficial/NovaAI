@@ -87,6 +87,16 @@
   #closeX { font-size: 20px; line-height: 1; padding: 6px 12px; }
   dialog { max-height: 90vh; overflow-y: auto; }
   dialog input { font-size: 16px; }
+  #teachForm { display: block; padding: 4px; }
+  #teachForm .top { display: flex; align-items: center; justify-content: space-between; }
+  #teachForm .sub { color: var(--muted); font-size: 14px; margin: 4px 0 0; }
+  #teachX { font-size: 20px; line-height: 1; padding: 6px 12px; }
+  dialog select, dialog textarea {
+    width: 100%; font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+  }
+  dialog textarea { min-height: 72px; resize: vertical; }
+  #teachNudge { border-color: var(--accent); }
   textarea {
     flex: 1; resize: none; font: inherit; color: var(--text); background: var(--panel-2);
     border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; max-height: 200px; min-height: 44px;
@@ -107,6 +117,7 @@
   <div class="logo" aria-hidden="true">✦</div>
   <div><h1>Nova</h1><p>Your friendly coding assistant</p></div>
   <div class="spacer"></div>
+  <button id="openTeach" title="Teach Nova about you">Teach</button>
   <button id="newChat" title="Start a new conversation">New chat</button>
   <button id="openSettings" title="Settings" aria-label="Settings">⚙</button>
 </header>
@@ -120,6 +131,58 @@
   </form>
   <div class="hint">Enter to send · Shift+Enter for a new line · Chats stay in this browser only</div>
 </footer>
+
+<dialog id="teach">
+  <form method="dialog" id="teachForm">
+    <div class="top"><h3 style="margin:0">Teach Nova</h3><button type="button" id="teachX" aria-label="Close">✕</button></div>
+    <p class="sub">Answer whatever you like — everything is optional. Saved only in this browser.</p>
+
+    <label for="t_callMe">What should I call you?</label>
+    <input id="t_callMe" type="text" maxlength="60" placeholder="e.g. Mat">
+
+    <label for="t_projects">What are you working on?</label>
+    <textarea id="t_projects" maxlength="800" placeholder="e.g. Vaultly password manager, Mattum browser, Minecraft mods"></textarea>
+
+    <label for="t_tools">Which languages or tools do you use?</label>
+    <input id="t_tools" type="text" maxlength="200" placeholder="e.g. HTML, CSS, JavaScript, Java">
+
+    <label for="t_level">How would you describe your coding level?</label>
+    <select id="t_level">
+      <option value="">— pick one —</option>
+      <option>Beginner (explain things simply)</option>
+      <option>Some experience</option>
+      <option>Advanced (skip the basics)</option>
+    </select>
+
+    <label for="t_style">How should I answer?</label>
+    <select id="t_style">
+      <option value="">— pick one —</option>
+      <option>Short and simple</option>
+      <option>Balanced</option>
+      <option>Detailed, step by step</option>
+    </select>
+
+    <label for="t_tone">What tone do you like?</label>
+    <select id="t_tone">
+      <option value="">— pick one —</option>
+      <option>Friendly and playful</option>
+      <option>Friendly and professional</option>
+      <option>Straight to the point</option>
+    </select>
+
+    <label for="t_device">What device do you code on?</label>
+    <input id="t_device" type="text" maxlength="100" placeholder="e.g. Chromebook, phone">
+
+    <label for="t_extra">Anything else I should always remember?</label>
+    <textarea id="t_extra" maxlength="1500" placeholder="e.g. Always push to GitHub after changes. I prefer plain HTML/CSS/JS with no frameworks."></textarea>
+
+    <div class="row">
+      <button type="button" id="teachClear">Clear</button>
+      <button value="cancel">Cancel</button>
+      <button value="save" style="background:var(--accent);color:#fff;border-color:transparent">Save</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="settings">
   <form method="dialog" id="settingsForm">
@@ -151,6 +214,24 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
 - Prefer complete, working snippets over fragments, and briefly explain what changed and why.
 - The user often builds plain HTML/CSS/JS sites hosted on GitHub Pages and works on a Chromebook; keep that in mind when suggesting tools.
 - If you're unsure about something, say so instead of guessing.`;
+
+  // ---------- Teach Nova: the user's own answers become part of the instructions ----------
+  const STORE_TEACH = "nova.teach.v1";
+  const TEACH_FIELDS = ["callMe", "projects", "tools", "level", "style", "tone", "device", "extra"];
+  function getTeach() { try { return JSON.parse(localStorage.getItem(STORE_TEACH)) || {}; } catch { return {}; } }
+  function buildExtra() {
+    const t = getTeach(), L = [];
+    if (t.callMe) L.push(`Call the user "${t.callMe}".`);
+    if (t.projects) L.push(`What they are working on: ${t.projects}`);
+    if (t.tools) L.push(`Languages and tools they use: ${t.tools}`);
+    if (t.level) L.push(`Their coding level: ${t.level}. Match your explanations to it.`);
+    if (t.style) L.push(`How they want answers: ${t.style}.`);
+    if (t.tone) L.push(`Tone they like: ${t.tone}.`);
+    if (t.device) L.push(`Their device: ${t.device}.`);
+    if (t.extra) L.push(`Always remember: ${t.extra}`);
+    return L.length ? "About the user (they told you this; follow it):\n- " + L.join("\n- ") : "";
+  }
+  function buildSystemPrompt() { const x = buildExtra(); return x ? SYSTEM_PROMPT + "\n\n" + x : SYSTEM_PROMPT; }
 
   const load = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -206,9 +287,10 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
           <button type="button">Write a dark-mode toggle in plain JS</button>
           <button type="button">Review my HTML for accessibility</button>
           <button type="button">How do I deploy a site on GitHub Pages?</button>
+          <button type="button" id="teachNudge">✦ Teach Nova about you</button>
         </div>
       </div>`;
-    chatEl.querySelectorAll(".chips button").forEach((b) =>
+    chatEl.querySelectorAll(".chips button:not(#teachNudge)").forEach((b) =>
       b.addEventListener("click", () => { input.value = b.textContent; input.focus(); autoGrow(); })
     );
   }
@@ -263,7 +345,7 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
               model: m,
               max_tokens: 2048,
               stream: true,
-              messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages.slice(-30)]
+              messages: [{ role: "system", content: buildSystemPrompt() }, ...messages.slice(-30)]
             })
           });
           if (res.ok || ![400, 403, 404].includes(res.status)) break;
@@ -273,7 +355,7 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
           method: "POST",
           signal: controller.signal,
           headers: { "Content-Type": "application/json", "Authorization": "Bearer " + anon, "apikey": anon },
-          body: JSON.stringify({ messages, password })
+          body: JSON.stringify({ messages, password, extra: buildExtra() })
         });
       }
       if (!res.ok) {
@@ -371,6 +453,28 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
     if (dlg.returnValue !== "save") return;
     settings = { groqKey: $("groq").value.trim(), password: $("pw").value, functionUrl: $("fnUrl").value.trim(), anonKey: $("anon").value.trim() };
     save(STORE_SETTINGS, settings);
+  });
+
+  // ---------- Teach Nova dialog ----------
+  const teach = $("teach");
+  function openTeach() {
+    const t = getTeach();
+    TEACH_FIELDS.forEach((f) => { $("t_" + f).value = t[f] || ""; });
+    teach.showModal();
+  }
+  $("openTeach").addEventListener("click", openTeach);
+  chatEl.addEventListener("click", (e) => { if (e.target.id === "teachNudge") openTeach(); });
+  $("teachX").addEventListener("click", () => teach.close("cancel"));
+  teach.addEventListener("click", (e) => { if (e.target === teach) teach.close("cancel"); });
+  $("teachClear").addEventListener("click", () => {
+    try { localStorage.removeItem(STORE_TEACH); } catch {}
+    TEACH_FIELDS.forEach((f) => { $("t_" + f).value = ""; });
+  });
+  teach.addEventListener("close", () => {
+    if (teach.returnValue !== "save") return;
+    const t = {};
+    TEACH_FIELDS.forEach((f) => { t[f] = $("t_" + f).value.trim(); });
+    save(STORE_TEACH, t);
   });
 
   renderAll();

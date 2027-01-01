@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   if (!LLM_API_KEY) return json({ error: "Server is missing LLM_API_KEY." }, 500);
 
-  let body: { messages?: unknown; password?: unknown };
+  let body: { messages?: unknown; password?: unknown; extra?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -87,7 +87,13 @@ Deno.serve(async (req) => {
       model: MODEL,
       max_tokens: 2048,
       stream: true,
-      messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
+      messages: [
+        {
+          role: "system",
+          content: SYSTEM_PROMPT + (typeof body.extra === "string" && body.extra ? "\n\n" + body.extra.slice(0, 4000) : ""),
+        },
+        ...messages,
+      ],
     }),
   });
 
