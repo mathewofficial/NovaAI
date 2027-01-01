@@ -15,8 +15,8 @@ const MODEL = Deno.env.get("LLM_MODEL") ?? "openai/gpt-oss-120b";
 const NOVA_PASSWORD = Deno.env.get("NOVA_PASSWORD");
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "*";
 
-const MAX_MESSAGES = 30; // only the most recent turns are sent (keeps you inside free-tier limits)
-const MAX_CHARS = 40_000;
+const MAX_MESSAGES = 100; // only the most recent turns are sent (keeps you inside free-tier limits)
+const MAX_CHARS = 100_000;
 
 const SYSTEM_PROMPT = `You are Nova, a friendly and helpful personal AI assistant.
 Your main focus right now is coding help: writing, explaining, reviewing and debugging code.

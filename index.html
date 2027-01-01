@@ -189,6 +189,8 @@
     <div class="top"><h3 style="margin:0">Settings</h3><button type="button" id="closeX" aria-label="Close">✕</button></div>
     <label for="groq">Groq API key (free — console.groq.com/keys). Saved only in this browser.</label>
     <input id="groq" type="password" autocomplete="off" placeholder="gsk_…">
+    <label for="mem">How many recent messages Nova remembers in a chat (2–200, default 30). More = longer memory but uses more of your free limit.</label>
+    <input id="mem" type="number" min="2" max="200" inputmode="numeric" placeholder="30">
     <label for="pw">Passphrase (only if you use the Supabase function)</label>
     <input id="pw" type="password" autocomplete="current-password">
     <label for="fnUrl">Function URL (optional override)</label>
@@ -231,6 +233,7 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
     if (t.extra) L.push(`Always remember: ${t.extra}`);
     return L.length ? "About the user (they told you this; follow it):\n- " + L.join("\n- ") : "";
   }
+  function memoryCount() { const n = parseInt(settings.memory, 10); return n >= 2 && n <= 200 ? n : 30; }
   function buildSystemPrompt() { const x = buildExtra(); return x ? SYSTEM_PROMPT + "\n\n" + x : SYSTEM_PROMPT; }
 
   const load = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
@@ -345,7 +348,7 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
               model: m,
               max_tokens: 2048,
               stream: true,
-              messages: [{ role: "system", content: buildSystemPrompt() }, ...messages.slice(-30)]
+              messages: [{ role: "system", content: buildSystemPrompt() }, ...messages.slice(-memoryCount())]
             })
           });
           if (res.ok || ![400, 403, 404].includes(res.status)) break;
@@ -442,6 +445,7 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
   const dlg = $("settings");
   $("openSettings").addEventListener("click", () => {
     $("groq").value = settings.groqKey || "";
+    $("mem").value = settings.memory || "";
     $("pw").value = settings.password || "";
     $("fnUrl").value = settings.functionUrl || "";
     $("anon").value = settings.anonKey || "";
@@ -451,7 +455,7 @@ Your main focus right now is coding help: writing, explaining, reviewing and deb
   dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close("cancel"); });
   dlg.addEventListener("close", () => {
     if (dlg.returnValue !== "save") return;
-    settings = { groqKey: $("groq").value.trim(), password: $("pw").value, functionUrl: $("fnUrl").value.trim(), anonKey: $("anon").value.trim() };
+    settings = { groqKey: $("groq").value.trim(), memory: $("mem").value.trim(), password: $("pw").value, functionUrl: $("fnUrl").value.trim(), anonKey: $("anon").value.trim() };
     save(STORE_SETTINGS, settings);
   });
 
