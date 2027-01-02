@@ -2,144 +2,146 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nova</title>
-<meta name="description" content="Nova — a friendly, helpful AI assistant for coding.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✦</text></svg>">
+<meta name="description" content="Nova — a friendly, helpful AI assistant.">
+<meta name="theme-color" content="#0f1020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nova">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="css/app.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script>
-  // ===== Fill these in after deploying the Supabase function (see README.md) =====
-  window.NOVA_CONFIG = {
-    functionUrl: "", // optional: a Supabase function URL (see README). Leave empty to use your Groq key from ⚙ Settings.
-    anonKey: "YOUR-SUPABASE-ANON-KEY"
-  };
+  // Optional: a Supabase function URL (see README). Leave empty to use your Groq key from Settings.
+  window.NOVA_CONFIG = { functionUrl: "", anonKey: "" };
 </script>
-<style>
-  :root {
-    --bg: #0f1020; --panel: #171932; --panel-2: #1f2242; --text: #e9e9f5; --muted: #9a9cc0;
-    --accent: #8b7cff; --accent-2: #5ee0c8; --border: #2c2f57; --danger: #ff6b81;
-    --user: #2a2d5c;
-  }
-  @media (prefers-color-scheme: light) {
-    :root:not([data-theme="dark"]) {
-      --bg: #f6f6fb; --panel: #ffffff; --panel-2: #eef0fa; --text: #1b1c33; --muted: #62658a;
-      --accent: #6a5cf5; --accent-2: #12a38c; --border: #dcdff0; --user: #e6e4ff;
-    }
-  }
-  * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; }
-  body {
-    background: var(--bg); color: var(--text);
-    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    display: flex; flex-direction: column;
-  }
-  header {
-    display: flex; align-items: center; gap: 12px; padding: 12px 16px;
-    border-bottom: 1px solid var(--border); background: var(--panel);
-  }
-  .logo {
-    width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; font-size: 18px;
-  }
-  header h1 { font-size: 18px; margin: 0; }
-  header p { margin: 0; color: var(--muted); font-size: 13px; }
-  header .spacer { flex: 1; }
-  button {
-    font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--border);
-    background: var(--panel-2); color: var(--text); padding: 8px 12px;
-  }
-  button:hover { border-color: var(--accent); }
-  button:disabled { opacity: .5; cursor: default; }
-  main { flex: 1; overflow-y: auto; }
-  #chat { max-width: 820px; margin: 0 auto; padding: 20px 16px 8px; }
-  .msg { display: flex; gap: 10px; margin: 0 0 18px; }
-  .msg .avatar {
-    flex: 0 0 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 14px;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff;
-  }
-  .msg.user { flex-direction: row-reverse; }
-  .msg.user .avatar { background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); }
-  .bubble { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
-  .msg.user .bubble { background: var(--user); padding: 10px 14px; border-radius: 14px 14px 4px 14px; white-space: pre-wrap; }
-  .bubble p:first-child { margin-top: 0; } .bubble p:last-child { margin-bottom: 0; }
-  .bubble :not(pre) > code { background: var(--panel-2); padding: 1px 5px; border-radius: 5px; font-size: .9em; }
-  .bubble pre { position: relative; margin: 10px 0; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
-  .bubble pre code { display: block; padding: 14px; overflow-x: auto; font-size: 14px; line-height: 1.45; }
-  .copy-btn { position: absolute; top: 6px; right: 6px; font-size: 12px; padding: 3px 8px; opacity: .85; }
-  .bubble table { border-collapse: collapse; } .bubble td, .bubble th { border: 1px solid var(--border); padding: 4px 8px; }
-  .bubble a { color: var(--accent-2); }
-  .error { color: var(--danger); }
-  .dots { display: inline-flex; gap: 5px; padding: 10px 0; }
-  .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); opacity: .35; animation: bounce 1.2s infinite ease-in-out; }
-  .dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
-  @keyframes bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .35; } 30% { transform: translateY(-6px); opacity: 1; } }
-  #jump { position: fixed; right: 16px; bottom: 120px; width: 44px; height: 44px; border-radius: 50%; padding: 0; font-size: 20px; display: none; box-shadow: 0 2px 10px rgba(0,0,0,.35); z-index: 5; }
-  @keyframes blink { 50% { opacity: 0; } }
-  .welcome { text-align: center; padding: 40px 0 10px; }
-  .welcome .logo { width: 64px; height: 64px; font-size: 30px; margin: 0 auto 12px; }
-  .welcome h2 { margin: 0 0 6px; }
-  .welcome p { color: var(--muted); margin: 0 0 20px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-  .chips button { font-size: 14px; border-radius: 999px; }
-  footer { border-top: 1px solid var(--border); background: var(--panel); padding: 12px 16px; }
-  #composer { max-width: 820px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
-  #settingsForm { display: block; padding: 4px; }
-  #settingsForm .top { display: flex; align-items: center; justify-content: space-between; }
-  #closeX { font-size: 20px; line-height: 1; padding: 6px 12px; }
-  dialog { max-height: 90vh; overflow-y: auto; }
-  dialog input { font-size: 16px; }
-  #teachForm { display: block; padding: 4px; }
-  #teachForm .top { display: flex; align-items: center; justify-content: space-between; }
-  #teachForm .sub { color: var(--muted); font-size: 14px; margin: 4px 0 0; }
-  #teachX { font-size: 20px; line-height: 1; padding: 6px 12px; }
-  dialog select, dialog textarea {
-    width: 100%; font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 8px;
-    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
-  }
-  dialog textarea { min-height: 72px; resize: vertical; }
-  #teachNudge { border-color: var(--accent); }
-  textarea {
-    flex: 1; resize: none; font: inherit; color: var(--text); background: var(--panel-2);
-    border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; max-height: 200px; min-height: 44px;
-  }
-  textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
-  #send { background: var(--accent); color: #fff; border-color: transparent; height: 44px; padding: 0 16px; }
-  .hint { max-width: 820px; margin: 6px auto 0; color: var(--muted); font-size: 12px; }
-  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 14px; width: min(460px, calc(100% - 32px)); }
-  dialog::backdrop { background: rgba(0,0,0,.5); }
-  dialog label { display: block; font-size: 14px; margin: 12px 0 4px; color: var(--muted); }
-  dialog input { width: 100%; font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); }
-  dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
-  @media (max-width: 560px) { header p { display: none; } }
-</style>
 </head>
 <body>
+
 <header>
-  <div class="logo" aria-hidden="true">✦</div>
-  <div><h1>Nova</h1><p>Your friendly coding assistant</p></div>
+  <button id="menuBtn" class="icon-btn" aria-label="Chats and menu">☰</button>
+  <img class="logo" src="IMG_1070.png" alt="">
+  <h1>Nova</h1>
   <div class="spacer"></div>
-  <button id="openTeach" title="Teach Nova about you">Teach</button>
-  <button id="newChat" title="Start a new conversation">New chat</button>
-  <button id="openSettings" title="Settings" aria-label="Settings">⚙</button>
+  <select id="mode" aria-label="Mode">
+    <option value="coding">💻 Coding</option>
+    <option value="minecraft">⛏ Minecraft</option>
+    <option value="simple">💡 Explain simply</option>
+    <option value="writing">✍ Writing</option>
+    <option value="chat">💬 Chat</option>
+  </select>
+  <button id="speakBtn" class="icon-btn" aria-label="Nova speaks replies out loud" title="Nova speaks replies">🔇</button>
+  <button id="newChat" class="icon-btn" aria-label="New chat" title="New chat">＋</button>
 </header>
 
 <main id="scroller"><div id="chat"></div></main>
 <button id="jump" type="button" aria-label="Scroll to bottom">↓</button>
 
 <footer>
+  <div id="attachMenu">
+    <button type="button" id="pickFile">📄 Upload files (HTML, code, text)</button>
+    <button type="button" id="pickImage">🖼 Photo or screenshot</button>
+    <button type="button" id="pickRepo">🐙 Attach a GitHub repo</button>
+  </div>
+  <div id="attachments"></div>
   <form id="composer">
-    <textarea id="input" rows="1" placeholder="Ask Nova about code…" autocomplete="off"></textarea>
-    <button id="send" type="submit">Send</button>
+    <button type="button" id="attachBtn" class="icon-btn" aria-label="Attach">📎</button>
+    <textarea id="input" rows="1" placeholder="Ask Nova anything…" autocomplete="off"></textarea>
+    <button type="button" id="mic" class="icon-btn" aria-label="Talk to Nova">🎤</button>
+    <button id="send" class="primary" type="submit">Send</button>
   </form>
-  <div class="hint">Enter to send · Shift+Enter for a new line · Chats stay in this browser only</div>
+  <div class="hint" id="hint">Enter to send · Shift+Enter for a new line</div>
+  <input type="file" id="fileInput" multiple hidden
+    accept=".html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.json,.md,.txt,.csv,.xml,.svg,.yml,.yaml,.toml,.py,.java,.kt,.c,.cpp,.h,.cs,.go,.rs,.php,.rb,.sh,.sql,.lua,.gradle,.properties,.cfg,.ini,.log,.mcmeta,.lang,text/*">
+  <input type="file" id="imageInput" accept="image/*" multiple hidden>
 </footer>
 
+<!-- ===== side drawer: chats + tools ===== -->
+<div id="scrim"></div>
+<aside id="drawer" aria-label="Chats and menu">
+  <div class="row2">
+    <button id="dNew" class="primary" style="flex:1">＋ New chat</button>
+    <button id="dClose" class="icon-btn" aria-label="Close">✕</button>
+  </div>
+  <input type="search" id="chatSearch" placeholder="Search chats…">
+  <div id="chatList"></div>
+  <label for="projectSel">Project notes Nova should use</label>
+  <select id="projectSel" style="width:100%"></select>
+  <div class="tools">
+    <button id="dProjects">📁 Projects</button>
+    <button id="dTeach">✦ Teach Nova</button>
+    <button id="dSettings">⚙ Settings</button>
+    <button id="dInstall">📲 Install app</button>
+    <button id="dExport">⬇ Export chats</button>
+    <button id="dImport">⬆ Import chats</button>
+  </div>
+  <input type="file" id="importInput" accept=".json,application/json" hidden>
+</aside>
+
+<div id="toast" role="status"></div>
+
+<!-- ===== Settings ===== -->
+<dialog id="settings">
+  <form method="dialog" id="settingsForm">
+    <div class="top"><h3>Settings</h3><button type="button" class="xbtn" data-close="settings" aria-label="Close">✕</button></div>
+
+    <label for="groq">Groq API key (free — console.groq.com/keys). Saved only in this browser.</label>
+    <input id="groq" type="password" autocomplete="off" placeholder="gsk_…">
+
+    <label for="mem">How many recent messages Nova remembers in a chat (2–200, default 30)</label>
+    <input id="mem" type="number" min="2" max="200" inputmode="numeric" placeholder="30">
+
+    <label for="theme">Look</label>
+    <select id="theme">
+      <option value="auto">Automatic (follows your phone)</option>
+      <option value="dark">Dark</option>
+      <option value="light">Light</option>
+    </select>
+    <label for="accent">Colour</label>
+    <select id="accent">
+      <option value="purple">Purple</option>
+      <option value="blue">Blue</option>
+      <option value="green">Green</option>
+      <option value="pink">Pink</option>
+      <option value="orange">Orange</option>
+    </select>
+
+    <label for="voiceLang">Language for talking to Nova (e.g. en-US, en-GB, nl-NL)</label>
+    <input id="voiceLang" type="text" placeholder="en-US" autocapitalize="off" spellcheck="false">
+    <label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input id="autoSend" type="checkbox" style="width:auto"> Send automatically when I stop talking</label>
+
+    <details style="margin-top:14px">
+      <summary style="cursor:pointer;color:var(--muted)">Advanced</summary>
+      <label for="model">Preferred Groq model (leave empty for automatic)</label>
+      <input id="model" type="text" placeholder="openai/gpt-oss-120b" autocapitalize="off" spellcheck="false">
+      <label for="ghToken">GitHub token (only needed to read private repos)</label>
+      <input id="ghToken" type="password" autocomplete="off" placeholder="github_pat_…">
+      <label for="fnUrl">Supabase function URL (optional)</label>
+      <input id="fnUrl" type="url" placeholder="https://….supabase.co/functions/v1/nova-chat">
+      <label for="anon">Supabase anon key (optional)</label>
+      <input id="anon" type="text">
+      <label for="pw">Passphrase (only if you use the Supabase function)</label>
+      <input id="pw" type="password" autocomplete="current-password">
+    </details>
+
+    <div class="row">
+      <button value="cancel">Cancel</button>
+      <button value="save" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ===== Teach Nova ===== -->
 <dialog id="teach">
   <form method="dialog" id="teachForm">
-    <div class="top"><h3 style="margin:0">Teach Nova</h3><button type="button" id="teachX" aria-label="Close">✕</button></div>
+    <div class="top"><h3>Teach Nova</h3><button type="button" class="xbtn" data-close="teach" aria-label="Close">✕</button></div>
     <p class="sub">Answer whatever you like — everything is optional. Saved only in this browser.</p>
 
     <label for="t_callMe">What should I call you?</label>
@@ -184,352 +186,56 @@
     <div class="row">
       <button type="button" id="teachClear">Clear</button>
       <button value="cancel">Cancel</button>
-      <button value="save" style="background:var(--accent);color:#fff;border-color:transparent">Save</button>
+      <button value="save" class="primary">Save</button>
     </div>
   </form>
 </dialog>
 
-<dialog id="settings">
-  <form method="dialog" id="settingsForm">
-    <div class="top"><h3 style="margin:0">Settings</h3><button type="button" id="closeX" aria-label="Close">✕</button></div>
-    <label for="groq">Groq API key (free — console.groq.com/keys). Saved only in this browser.</label>
-    <input id="groq" type="password" autocomplete="off" placeholder="gsk_…">
-    <label for="mem">How many recent messages Nova remembers in a chat (2–200, default 30). More = longer memory but uses more of your free limit.</label>
-    <input id="mem" type="number" min="2" max="200" inputmode="numeric" placeholder="30">
-    <label for="pw">Passphrase (only if you use the Supabase function)</label>
-    <input id="pw" type="password" autocomplete="current-password">
-    <label for="fnUrl">Function URL (optional override)</label>
-    <input id="fnUrl" type="url" placeholder="https://….supabase.co/functions/v1/nova-chat">
-    <label for="anon">Supabase anon key (optional override)</label>
-    <input id="anon" type="text">
-    <div class="row">
-      <button value="cancel">Cancel</button>
-      <button value="save" id="saveSettings" style="background:var(--accent);color:#fff;border-color:transparent">Save</button>
-    </div>
-  </form>
+<!-- ===== Projects ===== -->
+<dialog id="projectsDlg">
+  <div class="top"><h3>Projects</h3><button type="button" class="xbtn" data-close="projectsDlg" aria-label="Close">✕</button></div>
+  <p class="sub">Give each project notes (what it is, how it's built). Pick one in the menu and Nova uses its notes in every chat.</p>
+  <div id="projList"></div>
+  <label for="pName">Project name</label>
+  <input id="pName" type="text" maxlength="60" placeholder="e.g. Vaultly">
+  <label for="pNotes">Notes for Nova</label>
+  <textarea id="pNotes" maxlength="4000" style="min-height:120px" placeholder="e.g. Password manager in plain HTML/CSS/JS on GitHub Pages. Backend: Supabase. Master-password login."></textarea>
+  <div class="row">
+    <button type="button" id="pDelete">Delete</button>
+    <button type="button" id="pNew">New</button>
+    <button type="button" id="pSave" class="primary">Save project</button>
+  </div>
 </dialog>
 
-<script>
-(() => {
-  const $ = (id) => document.getElementById(id);
-  const chatEl = $("chat"), scroller = $("scroller"), input = $("input"), sendBtn = $("send");
-  const STORE_CHAT = "nova.chat.v1", STORE_SETTINGS = "nova.settings.v1";
-  const SYSTEM_PROMPT = `You are Nova, a friendly and helpful personal AI assistant.
-Your main focus right now is coding help: writing, explaining, reviewing and debugging code.
-- Be warm and encouraging, but get to the point.
-- When you write code, use fenced code blocks with the language name (e.g. \`\`\`js).
-- Prefer complete, working snippets over fragments, and briefly explain what changed and why.
-- The user often builds plain HTML/CSS/JS sites hosted on GitHub Pages and works on a Chromebook; keep that in mind when suggesting tools.
-- If you're unsure about something, say so instead of guessing.`;
+<!-- ===== Repo reader ===== -->
+<dialog id="repoDlg">
+  <div class="top"><h3>Attach a GitHub repo</h3><button type="button" class="xbtn" data-close="repoDlg" aria-label="Close">✕</button></div>
+  <p class="sub">Public repos work right away. Pick the files you want Nova to read.</p>
+  <label for="repoInput">Repo (owner/name or a GitHub link)</label>
+  <input id="repoInput" type="text" placeholder="mathewofficial/NovaAI" autocapitalize="off" spellcheck="false">
+  <div class="row" style="margin-top:10px"><button type="button" id="repoLoad" class="primary">Load files</button></div>
+  <div class="state" id="repoState"></div>
+  <div class="repo-list" id="repoList" hidden></div>
+  <div class="row"><button type="button" id="repoAttach" class="primary" disabled>Attach selected</button></div>
+</dialog>
 
-  // ---------- Teach Nova: the user's own answers become part of the instructions ----------
-  const STORE_TEACH = "nova.teach.v1";
-  const TEACH_FIELDS = ["callMe", "projects", "tools", "level", "style", "tone", "device", "extra"];
-  function getTeach() { try { return JSON.parse(localStorage.getItem(STORE_TEACH)) || {}; } catch { return {}; } }
-  function buildExtra() {
-    const t = getTeach(), L = [];
-    if (t.callMe) L.push(`Call the user "${t.callMe}".`);
-    if (t.projects) L.push(`What they are working on: ${t.projects}`);
-    if (t.tools) L.push(`Languages and tools they use: ${t.tools}`);
-    if (t.level) L.push(`Their coding level: ${t.level}. Match your explanations to it.`);
-    if (t.style) L.push(`How they want answers: ${t.style}.`);
-    if (t.tone) L.push(`Tone they like: ${t.tone}.`);
-    if (t.device) L.push(`Their device: ${t.device}.`);
-    if (t.extra) L.push(`Always remember: ${t.extra}`);
-    return L.length ? "About the user (they told you this; follow it):\n- " + L.join("\n- ") : "";
-  }
-  function memoryCount() { const n = parseInt(settings.memory, 10); return n >= 2 && n <= 200 ? n : 30; }
-  function buildSystemPrompt() { const x = buildExtra(); return x ? SYSTEM_PROMPT + "\n\n" + x : SYSTEM_PROMPT; }
+<!-- ===== Code preview ===== -->
+<dialog id="previewDlg">
+  <div class="top"><b>Preview</b><button type="button" class="xbtn" data-close="previewDlg" aria-label="Close">✕</button></div>
+  <iframe id="prevFrame" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="Preview"></iframe>
+</dialog>
 
-  const load = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
-  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+<!-- ===== Install help ===== -->
+<dialog id="installDlg">
+  <div class="top"><h3>Install Nova as an app</h3><button type="button" class="xbtn" data-close="installDlg" aria-label="Close">✕</button></div>
+  <p class="sub" id="installText"></p>
+  <div class="row"><button type="button" id="installNow" class="primary" hidden>Install now</button></div>
+</dialog>
 
-  let settings = load(STORE_SETTINGS, {});
-  let messages = load(STORE_CHAT, []);
-  let busy = false, controller = null;
-
-  const cfg = () => ({
-    url: settings.functionUrl || window.NOVA_CONFIG.functionUrl,
-    anon: settings.anonKey || window.NOVA_CONFIG.anonKey,
-    password: settings.password || ""
-  });
-
-  // ---------- Rendering ----------
-  marked.setOptions({ gfm: true, breaks: false });
-
-  function renderMarkdown(el, text) {
-    el.innerHTML = DOMPurify.sanitize(marked.parse(text));
-    el.querySelectorAll("pre code").forEach((code) => {
-      try { hljs.highlightElement(code); } catch {}
-      const pre = code.parentElement;
-      if (pre.querySelector(".copy-btn")) return;
-      const btn = document.createElement("button");
-      btn.className = "copy-btn"; btn.type = "button"; btn.textContent = "Copy";
-      btn.onclick = async () => {
-        try { await navigator.clipboard.writeText(code.innerText); btn.textContent = "Copied!"; }
-        catch { btn.textContent = "Press Ctrl+C"; }
-        setTimeout(() => (btn.textContent = "Copy"), 1500);
-      };
-      pre.appendChild(btn);
-    });
-  }
-
-  function addBubble(role, text) {
-    const wrap = document.createElement("div");
-    wrap.className = "msg " + role;
-    wrap.innerHTML = `<div class="avatar">${role === "user" ? "You" : "✦"}</div><div class="bubble"></div>`;
-    const bubble = wrap.querySelector(".bubble");
-    if (role === "user") bubble.textContent = text; else renderMarkdown(bubble, text);
-    chatEl.appendChild(wrap);
-    return bubble;
-  }
-
-  function showWelcome() {
-    chatEl.innerHTML = `
-      <div class="welcome">
-        <div class="logo">✦</div>
-        <h2>Hi, I'm Nova!</h2>
-        <p>Friendly help with code — writing, explaining, and fixing bugs.</p>
-        <div class="chips">
-          <button type="button">Explain this JavaScript error for me</button>
-          <button type="button">Write a dark-mode toggle in plain JS</button>
-          <button type="button">Review my HTML for accessibility</button>
-          <button type="button">How do I deploy a site on GitHub Pages?</button>
-          <button type="button" id="teachNudge">✦ Teach Nova about you</button>
-        </div>
-      </div>`;
-    chatEl.querySelectorAll(".chips button:not(#teachNudge)").forEach((b) =>
-      b.addEventListener("click", () => { input.value = b.textContent; input.focus(); autoGrow(); })
-    );
-  }
-
-  function renderAll() {
-    chatEl.innerHTML = "";
-    if (!messages.length) return showWelcome();
-    messages.forEach((m) => addBubble(m.role, m.content));
-    scrollDown(true);
-  }
-
-  // Follow new text automatically, unless you scroll up to read. Scroll back down (or tap ↓) to follow again.
-  let stick = true;
-  const atBottom = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
-  function updateJump() { $("jump").style.display = (!stick && busy) ? "block" : "none"; }
-  function scrollDown(force) {
-    if (force) stick = true;
-    if (stick) scroller.scrollTop = scroller.scrollHeight;
-    updateJump();
-  }
-  // The moment you drag/scroll upward, stop following (before the next frame can pull you back down).
-  let touchY = 0;
-  scroller.addEventListener("touchstart", (e) => { touchY = e.touches[0].clientY; }, { passive: true });
-  scroller.addEventListener("touchmove", (e) => {
-    const y = e.touches[0].clientY;
-    if (y > touchY + 4) { stick = false; updateJump(); }
-    touchY = y;
-  }, { passive: true });
-  scroller.addEventListener("wheel", (e) => { if (e.deltaY < 0) { stick = false; updateJump(); } }, { passive: true });
-  scroller.addEventListener("scroll", () => { if (atBottom()) { stick = true; updateJump(); } });
-  $("jump").addEventListener("click", () => { scrollDown(true); });
-
-  // ---------- Sending ----------
-  async function send(text) {
-    const { url, anon, password } = cfg();
-    const groqKey = (settings.groqKey || "").trim();
-    if (!groqKey && !url) {
-      addBubble("assistant", "").innerHTML = '<span class="error">Nova needs a key first. Tap ⚙ and paste your free Groq key (from console.groq.com/keys).</span>';
-      $("openSettings").click();
-      return;
-    }
-
-    if (!messages.length) chatEl.innerHTML = "";
-    messages.push({ role: "user", content: text });
-    addBubble("user", text);
-    save(STORE_CHAT, messages);
-
-    const bubble = addBubble("assistant", "");
-    bubble.innerHTML = '<span class="dots" aria-label="Nova is thinking"><i></i><i></i><i></i></span>';
-    scrollDown(true);
-    setBusy(true);
-
-    let reply = "", shown = 0, revealRaf = 0;
-    controller = new AbortController();
-    try {
-      let res;
-      if (groqKey) {
-        // Direct mode: the key lives only in this browser (localStorage), never in the repo.
-        // Try your chosen model first, then fall back to other Groq models if one is unavailable.
-        const models = [settings.model, "openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.1-8b-instant"]
-          .filter((m, i, a) => m && a.indexOf(m) === i);
-        for (const m of models) {
-          res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-            method: "POST",
-            signal: controller.signal,
-            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + groqKey },
-            body: JSON.stringify({
-              model: m,
-              max_tokens: 2048,
-              stream: true,
-              messages: [{ role: "system", content: buildSystemPrompt() }, ...messages.slice(-memoryCount())]
-            })
-          });
-          if (res.ok || ![400, 403, 404].includes(res.status)) break;
-        }
-      } else {
-        res = await fetch(url, {
-          method: "POST",
-          signal: controller.signal,
-          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + anon, "apikey": anon },
-          body: JSON.stringify({ messages, password, extra: buildExtra() })
-        });
-      }
-      if (!res.ok) {
-        let msg = `Request failed (${res.status}).`;
-        try { const j = await res.json(); msg = (typeof j.error === "string" ? j.error : j.error?.message) || msg; } catch {}
-        if (res.status === 429) msg = "Free limit reached for now — wait a minute and try again.";
-        if (res.status === 401 && groqKey) msg = "Groq rejected the key. Check it in ⚙ Settings.";
-        throw new Error(msg);
-      }
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buf = "";
-      // Nova "thinks" (bouncing dots) for a moment, then the text flows in at a steady pace.
-      const t0 = performance.now();
-      const THINK_MS = 2000, CHARS_PER_SEC = 50; // Nova "thinks" 2 s, then writes at most 50 characters per second
-      const sig = controller.signal;
-      let streamDone = false, lastRender = 0, dirty = false, budget = 0, lastT = t0 + THINK_MS, revealResolve;
-      const revealDone = new Promise((r) => (revealResolve = r));
-      const reveal = () => {
-        if (sig.aborted) return revealResolve();
-        const now = performance.now();
-        if (now >= t0 + THINK_MS) {
-          budget += (now - lastT) * CHARS_PER_SEC / 1000; lastT = now;
-          const take = Math.min(Math.floor(budget), reply.length - shown);
-          if (take > 0) { shown += take; budget -= take; dirty = true; }
-          else if (shown >= reply.length) budget = 0; // nothing waiting: don't save up a burst
-          if (dirty && (now - lastRender > 60 || shown >= reply.length)) {
-            renderMarkdown(bubble, reply.slice(0, shown)); lastRender = now; dirty = false; scrollDown();
-          }
-        }
-        if (streamDone && shown >= reply.length) return revealResolve();
-        revealRaf = requestAnimationFrame(reveal);
-      };
-      revealRaf = requestAnimationFrame(reveal);
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        const events = buf.split("\n\n");
-        buf = events.pop();
-        for (const evt of events) {
-          const dataLine = evt.split("\n").find((l) => l.startsWith("data:"));
-          if (!dataLine) continue;
-          let data; try { data = JSON.parse(dataLine.slice(5)); } catch { continue; }
-          if (data.error) throw new Error(data.error.message || "The AI service returned an error.");
-          const piece = data.choices?.[0]?.delta?.content;
-          if (piece) {
-            reply += piece;
-          }
-        }
-      }
-      streamDone = true;
-      await revealDone;
-      if (sig.aborted) { const e = new Error("Aborted"); e.name = "AbortError"; throw e; }
-      renderMarkdown(bubble, reply || "_(no reply)_");
-      messages.push({ role: "assistant", content: reply });
-      save(STORE_CHAT, messages);
-    } catch (err) {
-      if (err.name === "AbortError") {
-        reply = reply.slice(0, shown); // keep only what you actually saw
-        if (reply) { renderMarkdown(bubble, reply); messages.push({ role: "assistant", content: reply }); save(STORE_CHAT, messages); }
-        else { bubble.innerHTML = '<span class="error">Stopped.</span>'; messages.pop(); save(STORE_CHAT, messages); }
-      } else {
-        bubble.innerHTML = "";
-        if (reply) renderMarkdown(bubble, reply);
-        const e = document.createElement("p"); e.className = "error"; e.textContent = "⚠ " + err.message;
-        bubble.appendChild(e);
-        if (/passphrase/i.test(err.message)) $("settings").showModal();
-        // Drop the failed user turn so the conversation stays valid
-        if (!reply) { messages.pop(); save(STORE_CHAT, messages); }
-      }
-    } finally {
-      cancelAnimationFrame(revealRaf);
-      setBusy(false);
-      scrollDown();
-    }
-  }
-
-  function setBusy(b) {
-    busy = b;
-    sendBtn.textContent = b ? "Stop" : "Send";
-    updateJump();
-    if (!b) controller = null;
-  }
-
-  // ---------- Input ----------
-  function autoGrow() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 200) + "px"; }
-  input.addEventListener("input", autoGrow);
-  input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("composer").requestSubmit(); }
-  });
-  $("composer").addEventListener("submit", (e) => {
-    e.preventDefault();
-    if (busy) { controller?.abort(); return; }
-    const text = input.value.trim();
-    if (!text) return;
-    input.value = ""; autoGrow();
-    send(text);
-  });
-
-  $("newChat").addEventListener("click", () => {
-    if (busy) controller?.abort();
-    messages = []; save(STORE_CHAT, messages); renderAll(); input.focus();
-  });
-
-  // ---------- Settings ----------
-  const dlg = $("settings");
-  $("openSettings").addEventListener("click", () => {
-    $("groq").value = settings.groqKey || "";
-    $("mem").value = settings.memory || "";
-    $("pw").value = settings.password || "";
-    $("fnUrl").value = settings.functionUrl || "";
-    $("anon").value = settings.anonKey || "";
-    dlg.showModal();
-  });
-  $("closeX").addEventListener("click", () => dlg.close("cancel"));
-  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close("cancel"); });
-  dlg.addEventListener("close", () => {
-    if (dlg.returnValue !== "save") return;
-    settings = { groqKey: $("groq").value.trim(), memory: $("mem").value.trim(), password: $("pw").value, functionUrl: $("fnUrl").value.trim(), anonKey: $("anon").value.trim() };
-    save(STORE_SETTINGS, settings);
-  });
-
-  // ---------- Teach Nova dialog ----------
-  const teach = $("teach");
-  function openTeach() {
-    const t = getTeach();
-    TEACH_FIELDS.forEach((f) => { $("t_" + f).value = t[f] || ""; });
-    teach.showModal();
-  }
-  $("openTeach").addEventListener("click", openTeach);
-  chatEl.addEventListener("click", (e) => { if (e.target.id === "teachNudge") openTeach(); });
-  $("teachX").addEventListener("click", () => teach.close("cancel"));
-  teach.addEventListener("click", (e) => { if (e.target === teach) teach.close("cancel"); });
-  $("teachClear").addEventListener("click", () => {
-    try { localStorage.removeItem(STORE_TEACH); } catch {}
-    TEACH_FIELDS.forEach((f) => { $("t_" + f).value = ""; });
-  });
-  teach.addEventListener("close", () => {
-    if (teach.returnValue !== "save") return;
-    const t = {};
-    TEACH_FIELDS.forEach((f) => { t[f] = $("t_" + f).value.trim(); });
-    save(STORE_TEACH, t);
-  });
-
-  renderAll();
-  input.focus();
-})();
-</script>
+<script src="js/core.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/chat.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>

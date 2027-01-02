@@ -1,82 +1,46 @@
 # ✦ Nova — your own free AI assistant
 
-Nova is a friendly, helpful AI assistant (coding first) that runs on **GitHub Pages**. Everything here is free:
+Nova runs on **GitHub Pages** and uses **Groq's free tier** for the AI. No server needed.
 
-| Part | Where it lives | Cost |
-|---|---|---|
-| `index.html` (the chat page) | GitHub Pages | Free |
-| `supabase/functions/nova-chat/index.ts` (keeps your key secret) | Supabase Edge Functions | Free tier |
-| The AI itself | Groq (default) | Free tier, no credit card |
+## What Nova can do
 
-> **Why the Supabase part?** GitHub Pages files are public. A key placed in `index.html` could be copied by anyone.
-> The function keeps it hidden on the server.
+- **Chats:** many chats with a side menu (☰): search, rename, delete, export and import to move chats between devices.
+- **Modes:** Coding, Minecraft, Explain simply, Writing, Chat.
+- **Teach Nova:** answer a few questions (your name, what you work on, how you like answers) and Nova remembers them.
+- **Projects:** give each project notes, pick one, and Nova uses them in every chat.
+- **Attach things (📎):** upload HTML/CSS/JS/code/text files, add a photo or screenshot, or read files from a GitHub repo.
+- **Code blocks:** ▶ Run (HTML and JavaScript run in a safe sandbox), ⬇ save as a file, Copy.
+- **Voice:** 🎤 talk to Nova; 🔊 Nova speaks replies using **your recorded words** (`voice/words/`), falling back to your phone's voice for words you haven't recorded. Record words at `record.html`.
+- **Install as an app:** ☰ → Install app.
+- **Looks:** automatic / dark / light and 5 colours (Settings).
 
-**Free-tier limits:** Groq limits how many messages you can send per minute and per day. If you hit it, Nova says
-"Free limit reached" — wait a bit and try again. It's plenty for personal use.
-
-## Easiest setup (no Supabase, works from a phone)
+## Setup (2 minutes, works from a phone)
 
 1. Get a free key at **console.groq.com/keys**.
-2. Turn on GitHub Pages for the repo (**Settings → Pages → main / root**).
-3. Open your Nova site, tap **⚙**, paste the Groq key, tap **Save**. Done.
+2. Repo **Settings → Pages** → deploy from branch `main` / root.
+3. Open your Nova site, tap **☰ → ⚙ Settings**, paste the Groq key, tap **Save**.
 
-The key is stored only in that browser (never in GitHub). You'd enter it once per device/browser.
-Trade-off: the key lives on the device, so only do this on devices you own. The Supabase method below keeps the
-key on a server instead and is better if you want to share Nova with other people.
+The key stays in that browser only (never in GitHub). Enter it once on each device.
 
----
+## Good to know
 
-## Advanced: Supabase method
+- **Free limits:** Groq limits messages per minute and per day. If one model is full, Nova automatically tries another.
+- **Attachments:** Nova reads about 30,000 characters of attached text per message (free-tier limit). Longer files are cut off, and Nova tells you.
+- **Photos** need a Groq model that can see images; if none is available, Nova says so.
+- **Reading private repos:** add a GitHub token in Settings → Advanced.
+- **Privacy:** chats, notes and your key are stored only in your browser. Use Export to back them up.
 
-## 1. Get a free AI key (1 min)
+## Optional: Supabase function instead of a key in the browser
 
-1. Go to **console.groq.com**, sign up, open **API Keys**, and create a key.
-2. Keep it somewhere safe (e.g. your Vaultly).
+`supabase/functions/nova-chat/index.ts` can keep the key on a server (better if you share Nova with other people).
+Deploy it, add secrets `LLM_API_KEY`, `NOVA_PASSWORD`, `ALLOWED_ORIGIN`, then put the function URL and anon key in
+Settings → Advanced. (Photos and repo reading of private repos still work only in the direct-key mode.)
 
-## 2. Create the Supabase function (all in the browser — works on a Chromebook)
+## Files
 
-1. Supabase dashboard → **Edge Functions** → **Deploy a new function** → **Via Editor**.
-2. Name it **`nova-chat`**. Delete the sample code and paste in everything from `supabase/functions/nova-chat/index.ts`. Click **Deploy**.
-3. Go to **Edge Functions → Secrets** and add:
-
-   | Name | Value |
-   |---|---|
-   | `LLM_API_KEY` | your Groq key |
-   | `NOVA_PASSWORD` | a passphrase only you know (stops strangers using your free quota) |
-   | `ALLOWED_ORIGIN` | `https://YOUR-GITHUB-USERNAME.github.io` (no trailing slash) |
-
-4. Copy two things:
-   - **Function URL** — on the function's page, like `https://abcd1234.supabase.co/functions/v1/nova-chat`
-   - **anon / publishable key** — **Project Settings → API Keys** (safe to be public)
-
-## 3. Put Nova on GitHub Pages
-
-1. Create a new repo, e.g. **`nova`**.
-2. In `index.html`, find `NOVA_CONFIG` near the top and paste in the Function URL and anon key.
-3. Upload `index.html` to the repo.
-4. Repo **Settings → Pages** → *Deploy from a branch* → `main` / `root` → Save.
-5. Open `https://YOUR-GITHUB-USERNAME.github.io/nova/`, click **⚙**, enter your passphrase, and say hi!
-
----
-
-## Changing Nova
-
-- **Personality / focus:** edit `SYSTEM_PROMPT` in the function and redeploy.
-- **Different model:** add a secret `LLM_MODEL`. Groq's current list is at console.groq.com/docs/models.
-- **Different free provider:** set `LLM_BASE_URL` and `LLM_MODEL` (any OpenAI-compatible service works), e.g.
-  - OpenRouter (has free models): `https://openrouter.ai/api/v1`
-  - Google Gemini: `https://generativelanguage.googleapis.com/v1beta/openai`
-
-## Troubleshooting
-
-| You see | Fix |
+| File | What it is |
 |---|---|
-| "Nova isn't connected yet" | Fill in `NOVA_CONFIG` in `index.html`. |
-| "Wrong passphrase" | ⚙ → enter the exact `NOVA_PASSWORD`. |
-| `Failed to fetch` / CORS error | `ALLOWED_ORIGIN` must exactly match your Pages address (no path, no trailing slash). |
-| 401 "Invalid JWT" | Wrong anon key in `NOVA_CONFIG`. |
-| "AI service error (401)" | `LLM_API_KEY` is wrong. |
-| "AI service error (404)" or mentions the model | The model name changed — set `LLM_MODEL` to one from your provider's list. |
-| "Free limit reached" | Wait a minute and try again. |
-
-Chats are stored only in your browser (localStorage). "New chat" clears the current one.
+| `index.html`, `css/app.css`, `js/*.js` | The app |
+| `sw.js`, `manifest.webmanifest`, `icons/` | Install-as-app support |
+| `record.html` | Record your voice, one word at a time |
+| `voice/words/` | Your recorded words (`word.wav`) |
